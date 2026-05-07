@@ -1,0 +1,430 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  #root {
+    min-height: 620px; background: #060818; border-radius: 16px;
+    overflow: hidden; position: relative; display: flex;
+    flex-direction: column; align-items: center;
+    padding: 28px 28px 22px; font-family: var(--font-sans, sans-serif); user-select: none;
+  }
+  #stars-canvas { position: absolute; inset: 0; pointer-events: none; }
+  .top-display { position: relative; z-index: 2; text-align: center; margin-bottom: 18px; width: 100%; }
+  .note-name { font-size: 68px; font-weight: 500; color: #c8b8ff; line-height: 1; letter-spacing: -1px; }
+  .freq-display { font-size: 17px; color: #8a7ab8; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .slider-area { position: relative; z-index: 2; width: 100%; margin-bottom: 14px; }
+  .note-labels-row { position: relative; height: 42px; width: 100%; margin-bottom: 2px; }
+  .note-label { position: absolute; transform: translateX(-50%); font-size: 11px; bottom: 5px; white-space: nowrap; pointer-events: none; }
+  .note-label.natural { color: #7a6ab8; }
+  .note-label.sharp { color: #b08aec; bottom: 24px; }
+  .note-label.flat { color: #8ac8ec; bottom: 24px; }
+  .note-label.in-key { color: #d0c8ff; }
+  .note-label.in-key.accidental { bottom: 24px; }
+  .note-label.tonic { color: #fff8ff; font-size: 12px; }
+  .note-label.tonic.accidental { bottom: 24px; }
+  .note-circle { position: absolute; transform: translateX(-50%); bottom: 2px; width: 24px; height: 24px; border-radius: 50%; pointer-events: none; border: 1.5px solid #9a80ff99; background: #2a1a6033; }
+  .note-circle.accidental-circle { bottom: 21px; }
+  .note-circle.tonic-circle { border-color: #e0d0ff; background: #3a2070aa; box-shadow: 0 0 8px #9a70ff88; width: 26px; height: 26px; bottom: 1px; }
+  .track-row { position: relative; height: 80px; width: 100%; display: flex; align-items: center; }
+  .track-bg { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); height: 12px; background: #0d0d2a; border-radius: 6px; border: 1px solid #2a1f5a; }
+  .track-fill { position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 12px; background: linear-gradient(to right, #3a1fa0, #7c5cfc, #b8a0ff); border-radius: 6px; pointer-events: none; }
+  .tick-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; }
+  .tick-root { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 2px; height: 66px; background: #c8a0ff; box-shadow: 0 0 6px #9a60ffaa; }
+  .tick-oct { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 1px; height: 62px; background: #4a3880; }
+  .tick-note { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 1px; }
+  .tick-note.natural-tick { height: 36px; background: #3a2a60; }
+  .tick-note.sharp-tick { height: 22px; background: #2a1f50; }
+  .tick-note.in-key-tick { background: #8a70e0aa; }
+  .slider-thumb { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 7px; height: 62px; background: linear-gradient(to bottom, #c8b8ff, #7c5cfc, #3a1080); border-radius: 4px; border: 1px solid #b8a0ff88; cursor: ew-resize; box-shadow: 0 0 16px #7c5cfc99; z-index: 5; }
+  .octave-labels-row { position: relative; height: 20px; width: 100%; margin-top: 3px; }
+  .octave-label-pos { position: absolute; transform: translateX(-50%); font-size: 11px; color: #5a4d88; top: 0; white-space: nowrap; }
+  .octave-label-pos.key-oct { color: #a090d8; }
+  .section-label { position: relative; z-index: 2; font-size: 11px; color: #5a4d80; text-transform: uppercase; letter-spacing: 0.08em; width: 100%; margin-bottom: 7px; margin-top: 4px; }
+  .toggles-row { position: relative; z-index: 2; display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; width: 100%; }
+  .toggle-btn { background: #0d0d2a; border: 1px solid #2a1f5a; color: #6a5d90; font-size: 13px; padding: 7px 17px; border-radius: 20px; cursor: pointer; transition: all 0.15s; }
+  .toggle-btn.on { background: #1e1050; border-color: #7c5cfc; color: #c8b8ff; box-shadow: 0 0 8px #7c5cfc44; }
+  .toggle-btn:active { transform: scale(0.96); }
+  .toggle-btn.snap-on { background: #1a2a10; border-color: #5cfc7c; color: #a0ffb8; box-shadow: 0 0 8px #5cfc7c44; }
+  .key-selector-wrap { position: relative; z-index: 2; width: 100%; margin-bottom: 6px; }
+  .key-active-block { display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .key-active-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .key-active-label { font-size: 13px; color: #8a7ab8; }
+  .key-active-name { color: #e0d8ff; font-size: 15px; font-weight: 500; }
+  .transpose-line { display: flex; align-items: center; gap: 10px; }
+  .transpose-label { font-size: 12px; color: #5a4d80; }
+  .transpose-btn { background: #16103a; border: 1px solid #3a2a70; color: #b8a0ff; font-size: 18px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .transpose-btn:hover { background: #231862; border-color: #7c5cfc; box-shadow: 0 0 8px #7c5cfc44; }
+  .transpose-btn:active { transform: scale(0.92); }
+  .transpose-semitones { font-size: 13px; color: #8a7ab8; min-width: 60px; }
+  .key-groups { display: flex; gap: 14px; flex-wrap: wrap; }
+  .key-group { display: flex; flex-direction: column; gap: 5px; }
+  .key-group-label { font-size: 10px; color: #4a3d78; text-transform: uppercase; letter-spacing: 0.07em; }
+  .key-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .key-btn { background: #0d0d2a; border: 1px solid #2a1f5a; color: #7a6ab8; font-size: 12px; padding: 4px 11px; border-radius: 14px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .key-btn:hover { border-color: #5a4a90; color: #a090d0; }
+  .key-btn.active { background: #2a1060; border-color: #c8b8ff; color: #e0d8ff; box-shadow: 0 0 8px #7c5cfc66; }
+  .key-btn:active { transform: scale(0.95); }
+  .saves-area { position: relative; z-index: 2; width: 100%; }
+  .saves-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .saves-title { font-size: 12px; color: #5a4d80; text-transform: uppercase; letter-spacing: 0.08em; }
+  .save-btn { background: #16103a; border: 1px solid #3a2a70; color: #b8a0ff; font-size: 13px; padding: 6px 16px; border-radius: 20px; cursor: pointer; transition: all 0.15s; }
+  .save-btn:hover { background: #231862; border-color: #7c5cfc; }
+  .save-btn:active { transform: scale(0.97); }
+  .saves-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .save-slot { background: #0d0d2a; border: 1px solid #2a1f5a; border-radius: 10px; padding: 7px 14px; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; align-items: center; min-width: 62px; }
+  .save-slot:hover { background: #16103a; border-color: #7c5cfc; box-shadow: 0 0 10px #7c5cfc44; }
+  .save-slot:active { transform: scale(0.96); }
+  .save-slot-note { font-size: 15px; font-weight: 500; color: #c8b8ff; }
+  .save-slot-freq { font-size: 11px; color: #5a4d80; }
+  .no-saves { font-size: 13px; color: #3a2a70; padding: 6px 0; }
+  .divider { width: 100%; height: 1px; background: #1a1440; margin: 10px 0; position: relative; z-index: 2; }
+</style>
+
+<div id="root">
+  <canvas id="stars-canvas"></canvas>
+  <div class="top-display">
+    <div class="note-name" id="note-display">A4</div>
+    <div class="freq-display" id="freq-display">440.0 Hz</div>
+  </div>
+
+  <div class="slider-area">
+    <div class="note-labels-row" id="note-labels-row"></div>
+    <div class="track-row">
+      <div class="track-bg" id="track-bg"></div>
+      <div class="track-fill" id="track-fill"></div>
+      <div class="tick-lines" id="tick-lines"></div>
+      <div class="slider-thumb" id="slider-thumb"></div>
+    </div>
+    <div class="octave-labels-row" id="octave-labels-row"></div>
+  </div>
+
+  <div class="section-label">Display</div>
+  <div class="toggles-row">
+    <button class="toggle-btn on" id="tog-natural">♩ Natural</button>
+    <button class="toggle-btn on" id="tog-sharp">♯ Sharps</button>
+    <button class="toggle-btn on" id="tog-flat">♭ Flats</button>
+    <button class="toggle-btn on" id="tog-octave">┃ Octaves</button>
+    <button class="toggle-btn" id="tog-snap">⌖ Snap</button>
+  </div>
+
+  <div class="divider"></div>
+  <div class="key-selector-wrap">
+    <div class="section-label" style="margin-bottom:8px;">Key</div>
+
+    <div class="key-active-block" id="key-active-block">
+      <div class="key-active-line">
+        <span class="key-active-label">Selected: <span class="key-active-name" id="key-active-name"></span></span>
+        <button class="toggle-btn" id="tog-key-only">Key notes only</button>
+      </div>
+      <div class="transpose-line">
+        <span class="transpose-label">Transpose key:</span>
+        <button class="transpose-btn" id="btn-down">−</button>
+        <span class="transpose-semitones" id="transpose-display">original</span>
+        <button class="transpose-btn" id="btn-up">+</button>
+      </div>
+    </div>
+
+    <div class="key-groups" id="key-groups"></div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="saves-area">
+    <div class="saves-header">
+      <span class="saves-title">Saved positions</span>
+      <button class="save-btn" id="save-btn">+ Save current</button>
+    </div>
+    <div class="saves-list" id="saves-list"><span class="no-saves">No saves yet</span></div>
+  </div>
+</div>
+
+<script>
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLATS = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const IS_SHARP = [0,1,0,1,0,0,1,0,1,0,1,0];
+const MIN_ST = 12, MAX_ST = 83, A4_ST = 57, A4_FREQ = 440;
+const MAJOR_INTERVALS = [0,2,4,5,7,9,11];
+const CIRCLE_OF_FIFTHS = [
+  {name:'C',root:0},{name:'G',root:7},{name:'D',root:2},{name:'A',root:9},
+  {name:'E',root:4},{name:'B',root:11},{name:'F#',root:6},{name:'Gb',root:6},
+  {name:'Db',root:1},{name:'Ab',root:8},{name:'Eb',root:3},{name:'Bb',root:10},{name:'F',root:5},
+];
+
+let currentST = A4_ST, saves = [];
+let audioCtx = null, oscillator = null, gainNode = null, dragging = false;
+let showNatural = true, showSharp = true, showFlat = true, showOctave = true, snapOn = false;
+let selectedKeyIdx = null, keyTranspose = 0, keyNotesOnly = false;
+
+function semitoneToFreq(s) { return A4_FREQ * Math.pow(2,(s-A4_ST)/12); }
+function semitoneToNote(s) {
+  const si = Math.round(s), octave = Math.floor(si/12)-1, idx = ((si%12)+12)%12;
+  return {note:NOTES[idx],flat:FLATS[idx],octave,idx};
+}
+function getEffectiveRoot() {
+  if (selectedKeyIdx===null) return null;
+  return ((CIRCLE_OF_FIFTHS[selectedKeyIdx].root+keyTranspose)%12+12)%12;
+}
+function getKeyNotes() {
+  const root = getEffectiveRoot();
+  if (root===null) return null;
+  return new Set(MAJOR_INTERVALS.map(i=>((root+i)%12)));
+}
+function getEffectiveKeyName() {
+  if (selectedKeyIdx===null) return '';
+  const root = getEffectiveRoot();
+  const name = IS_SHARP[root] ? (NOTES[root]+'/'+FLATS[root]) : NOTES[root];
+  return name+' maj'+(keyTranspose!==0?' ('+(keyTranspose>0?'+':'')+keyTranspose+')':'');
+}
+function getDisplayName(st) {
+  const {note,flat,octave,idx} = semitoneToNote(st);
+  const isSharp = IS_SHARP[idx];
+  if (!isSharp) return note+octave;
+  if (showSharp&&showFlat) return note+'/'+flat+octave;
+  if (showSharp) return note+octave;
+  if (showFlat) return flat+octave;
+  return note+'/'+flat+octave;
+}
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    gainNode = audioCtx.createGain(); gainNode.gain.value = 0;
+    gainNode.connect(audioCtx.destination);
+  }
+  return audioCtx;
+}
+function startSound() {
+  getAudioCtx();
+  if (!oscillator) {
+    oscillator = audioCtx.createOscillator();
+    oscillator.type = 'sine'; oscillator.frequency.value = semitoneToFreq(currentST);
+    oscillator.connect(gainNode); oscillator.start();
+  }
+  gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+  gainNode.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime+0.05);
+}
+function updateSoundFreq(freq) { if (oscillator) oscillator.frequency.setTargetAtTime(freq,audioCtx.currentTime,0.015); }
+function stopSound() {
+  if (gainNode&&audioCtx) {
+    gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+    gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime+0.12);
+  }
+}
+function playSoundFadeOut(st) {
+  getAudioCtx();
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type='sine'; osc.frequency.value=semitoneToFreq(st);
+  g.gain.value=0.35; osc.connect(g); g.connect(audioCtx.destination); osc.start();
+  g.gain.setTargetAtTime(0,audioCtx.currentTime+0.2,0.25);
+  setTimeout(()=>{try{osc.stop();osc.disconnect();g.disconnect();}catch(e){}},1800);
+}
+
+const thumb = document.getElementById('slider-thumb');
+const trackFill = document.getElementById('track-fill');
+const trackBg = document.getElementById('track-bg');
+const noteDisplay = document.getElementById('note-display');
+const freqDisplay = document.getElementById('freq-display');
+const tickLines = document.getElementById('tick-lines');
+const noteLabelsRow = document.getElementById('note-labels-row');
+const octLabelsRow = document.getElementById('octave-labels-row');
+
+function getTrackWidth() { return trackBg.getBoundingClientRect().width; }
+function stToPercent(s) { return (s-MIN_ST)/(MAX_ST-MIN_ST); }
+function clientXToST(clientX) {
+  const rect = trackBg.getBoundingClientRect();
+  const pct = Math.max(0,Math.min(1,(clientX-rect.left)/rect.width));
+  let st = MIN_ST+pct*(MAX_ST-MIN_ST);
+  if (snapOn) st = Math.round(st);
+  return st;
+}
+
+function updateUI(st) {
+  const W = getTrackWidth(), px = stToPercent(st)*W;
+  thumb.style.left = px+'px'; trackFill.style.width = px+'px';
+  noteDisplay.textContent = getDisplayName(st);
+  freqDisplay.textContent = semitoneToFreq(st).toFixed(1)+' Hz';
+}
+
+function buildMarks() {
+  tickLines.innerHTML=''; noteLabelsRow.innerHTML=''; octLabelsRow.innerHTML='';
+  const W = getTrackWidth();
+  if (!W) return;
+  const keyNotes = getKeyNotes();
+  const tonicPc = getEffectiveRoot();
+  const octaveRef = (tonicPc!==null) ? tonicPc : 0;
+
+  for (let s=MIN_ST; s<=MAX_ST; s++) {
+    const {note,flat,octave,idx} = semitoneToNote(s);
+    const isSharp = IS_SHARP[idx];
+    const isNatural = !isSharp;
+    const px = stToPercent(s)*W;
+    const inKey = keyNotes ? keyNotes.has(idx) : false;
+    const isTonic = tonicPc!==null && idx===tonicPc;
+    const isOctaveMarker = idx===octaveRef;
+
+    // If keyNotesOnly + key selected, skip non-key notes entirely (labels + ticks)
+    const hideThisNote = keyNotesOnly && keyNotes && !inKey;
+
+    if (isOctaveMarker && showOctave) {
+      const line = document.createElement('div');
+      line.className = isTonic ? 'tick-root' : 'tick-oct';
+      line.style.left = px+'px';
+      tickLines.appendChild(line);
+      const lbl = document.createElement('div');
+      lbl.className = 'octave-label-pos'+(tonicPc!==null?' key-oct':'');
+      lbl.style.left = px+'px';
+      const rootName = tonicPc!==null ? NOTES[tonicPc] : 'C';
+      lbl.textContent = tonicPc!==null ? (rootName+octave) : ('Oct '+octave);
+      octLabelsRow.appendChild(lbl);
+    } else if (!isOctaveMarker && !hideThisNote) {
+      const showTick = (isNatural&&showNatural)||(isSharp&&(showSharp||showFlat));
+      if (showTick) {
+        const line = document.createElement('div');
+        line.className = 'tick-note '+(isNatural?'natural-tick':'sharp-tick')+(inKey&&!isTonic?' in-key-tick':'');
+        line.style.left = px+'px';
+        tickLines.appendChild(line);
+      }
+    }
+
+    if (hideThisNote) continue;
+    const showLabel = (isNatural&&showNatural)||(isSharp&&(showSharp||showFlat));
+    if (!showLabel) continue;
+
+    if (keyNotes && inKey) {
+      const circle = document.createElement('div');
+      circle.className = 'note-circle'+(isTonic?(isSharp?' accidental-circle tonic-circle':' tonic-circle'):(isSharp?' accidental-circle':''));
+      circle.style.left = px+'px';
+      noteLabelsRow.appendChild(circle);
+    }
+
+    const el = document.createElement('div');
+    let cls = 'note-label ';
+    if (isTonic) cls += 'tonic'+(isSharp?' accidental':'');
+    else if (inKey) cls += 'in-key'+(isSharp?' accidental':'');
+    else cls += (isNatural?'natural':showSharp?'sharp':'flat');
+    el.className = cls;
+    el.style.left = px+'px';
+    let txt = isNatural ? note : (showSharp&&showFlat ? note+'/'+flat : showSharp ? note : flat);
+    el.textContent = txt;
+    noteLabelsRow.appendChild(el);
+  }
+}
+
+function updateTransposeUI() {
+  const block = document.getElementById('key-active-block');
+  const nameEl = document.getElementById('key-active-name');
+  const dispEl = document.getElementById('transpose-display');
+  if (selectedKeyIdx===null) { block.style.display='none'; return; }
+  block.style.display='flex';
+  nameEl.textContent = getEffectiveKeyName();
+  dispEl.textContent = keyTranspose===0 ? 'original' : (keyTranspose>0?'+':'')+keyTranspose+' st';
+}
+
+function onTrackClick(e) {
+  const st = clientXToST(e.clientX);
+  currentST=st; updateUI(st); playSoundFadeOut(snapOn?Math.round(st):st);
+}
+trackBg.addEventListener('click', onTrackClick);
+trackFill.addEventListener('click', onTrackClick);
+thumb.addEventListener('mousedown', e=>{e.preventDefault();dragging=true;startSound();});
+thumb.addEventListener('touchstart', e=>{e.preventDefault();dragging=true;startSound();},{passive:false});
+document.addEventListener('mousemove', e=>{
+  if (!dragging) return;
+  currentST=clientXToST(e.clientX); updateUI(currentST); updateSoundFreq(semitoneToFreq(currentST));
+});
+document.addEventListener('touchmove', e=>{
+  if (!dragging) return; e.preventDefault();
+  currentST=clientXToST(e.touches[0].clientX); updateUI(currentST); updateSoundFreq(semitoneToFreq(currentST));
+},{passive:false});
+document.addEventListener('mouseup', ()=>{if(dragging){dragging=false;stopSound();}});
+document.addEventListener('touchend', ()=>{if(dragging){dragging=false;stopSound();}});
+
+function setupToggle(id, getter, setter, cls) {
+  document.getElementById(id).addEventListener('click', function() {
+    setter(!getter()); this.classList.toggle(cls||'on', getter());
+    buildMarks(); updateUI(currentST);
+  });
+}
+setupToggle('tog-natural', ()=>showNatural, v=>showNatural=v);
+setupToggle('tog-sharp', ()=>showSharp, v=>showSharp=v);
+setupToggle('tog-flat', ()=>showFlat, v=>showFlat=v);
+setupToggle('tog-octave', ()=>showOctave, v=>showOctave=v);
+setupToggle('tog-snap', ()=>snapOn, v=>snapOn=v, 'snap-on');
+setupToggle('tog-key-only', ()=>keyNotesOnly, v=>keyNotesOnly=v);
+
+document.getElementById('btn-up').addEventListener('click', ()=>{
+  if (selectedKeyIdx===null) return;
+  keyTranspose+=1; updateTransposeUI(); buildMarks(); updateUI(currentST);
+});
+document.getElementById('btn-down').addEventListener('click', ()=>{
+  if (selectedKeyIdx===null) return;
+  keyTranspose-=1; updateTransposeUI(); buildMarks(); updateUI(currentST);
+});
+
+function buildKeySelector() {
+  const wrap = document.getElementById('key-groups');
+  wrap.innerHTML='';
+  const groups = [
+    {label:'Natural',keys:[0]},
+    {label:'Sharp keys →',keys:[1,2,3,4,5,6]},
+    {label:'← Flat keys',keys:[7,8,9,10,11,12]},
+  ];
+  groups.forEach(grp=>{
+    const col = document.createElement('div'); col.className='key-group';
+    const lbl = document.createElement('div'); lbl.className='key-group-label'; lbl.textContent=grp.label;
+    col.appendChild(lbl);
+    const row = document.createElement('div'); row.className='key-row';
+    grp.keys.forEach(ki=>{
+      const k = CIRCLE_OF_FIFTHS[ki];
+      const btn = document.createElement('button');
+      btn.className='key-btn'; btn.id='key-btn-'+ki; btn.textContent=k.name;
+      btn.addEventListener('click', ()=>{
+        if (selectedKeyIdx===ki) {
+          selectedKeyIdx=null; keyTranspose=0; keyNotesOnly=false;
+          btn.classList.remove('active');
+          const tog = document.getElementById('tog-key-only');
+          tog.classList.remove('on');
+        } else {
+          if (selectedKeyIdx!==null) {
+            const prev = document.getElementById('key-btn-'+selectedKeyIdx);
+            if (prev) prev.classList.remove('active');
+          }
+          selectedKeyIdx=ki; keyTranspose=0;
+          btn.classList.add('active');
+        }
+        updateTransposeUI(); buildMarks(); updateUI(currentST);
+      });
+      row.appendChild(btn);
+    });
+    col.appendChild(row); wrap.appendChild(col);
+  });
+}
+
+document.getElementById('save-btn').addEventListener('click', ()=>{
+  const freq = semitoneToFreq(currentST).toFixed(1);
+  saves.push({st:currentST,name:getDisplayName(currentST),freq}); renderSaves();
+});
+function renderSaves() {
+  const sl = document.getElementById('saves-list'); sl.innerHTML='';
+  if (!saves.length) {sl.innerHTML='<span class="no-saves">No saves yet</span>'; return;}
+  saves.forEach(sv=>{
+    const slot = document.createElement('div'); slot.className='save-slot';
+    slot.innerHTML=`<div class="save-slot-note">${sv.name}</div><div class="save-slot-freq">${sv.freq} Hz</div>`;
+    slot.addEventListener('click', ()=>{currentST=sv.st;updateUI(sv.st);playSoundFadeOut(sv.st);});
+    sl.appendChild(slot);
+  });
+}
+
+function initStars() {
+  const canvas = document.getElementById('stars-canvas'), root = document.getElementById('root');
+  canvas.width=root.offsetWidth; canvas.height=root.offsetHeight;
+  const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let i=0;i<160;i++) {
+    const x=Math.random()*canvas.width,y=Math.random()*canvas.height,r=Math.random()*1.3,a=0.15+Math.random()*0.55;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${180+Math.random()*75},${160+Math.random()*75},255,${a})`; ctx.fill();
+  }
+}
+
+function init() { buildKeySelector(); buildMarks(); updateUI(currentST); initStars(); }
+requestAnimationFrame(()=>setTimeout(init,80));
+window.addEventListener('resize',()=>{buildMarks();updateUI(currentST);initStars();});
+</script>
